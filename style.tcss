@@ -1,0 +1,48 @@
+Screen {
+    background: black;
+}
+
+#sidebar {
+    width: 1fr;
+    border: round #9463FF;
+    border-title-color: #9463FF;
+}
+
+#main {
+    width: 4fr;
+    border: round #9463FF;
+}
+
+#sidebar:focus-within, #main:focus-within {
+    border: round #9463FF;
+    border-title-color: #9463FF;
+}
+
+ListView {
+    background: transparent;
+    height: 1fr;
+}
+
+ListItem {
+    background: transparent;
+    padding: 1 1;
+    text-style: bold;
+}
+
+ListItem.-highlight, ListView:focus > ListItem.-highlight {
+    background: #9463FF;
+    color: black;
+}
+
+ListItem Label {
+    width: 100%;
+    text-overflow: ellipsis;
+}
+
+Input.-invalid {
+    border: round red;
+}
+
+Input.-invalid:focus {
+    border: round red;
+}
