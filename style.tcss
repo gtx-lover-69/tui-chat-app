@@ -4,18 +4,45 @@ Screen {
 
 #sidebar {
     width: 1fr;
-    border: round #9463FF;
-    border-title-color: #9463FF;
+    border: round $primary;
+    border-title-color: $primary;
 }
 
 #main {
     width: 4fr;
-    border: round #9463FF;
+    border: round $primary;
 }
 
 #sidebar:focus-within, #main:focus-within {
-    border: round #9463FF;
-    border-title-color: #9463FF;
+    border: round $primary;
+    border-title-color: $primary;
+}
+
+#login-box {
+    border: round $primary;
+    border-title-color: $primary;
+    width: 44;
+    height: auto;
+    padding: 1 2;
+}
+
+#login-box Input {
+    margin-bottom: 1;
+}
+
+#login-box Button {
+    margin: 0 1 0 -1;
+    width: 50%;
+}
+
+#title {
+    width: 100%;
+    text-align:
+    center; margin-bottom: 1;
+}
+
+#alert {
+    height: 1;
 }
 
 ListView {
@@ -30,13 +57,19 @@ ListItem {
 }
 
 ListItem.-highlight, ListView:focus > ListItem.-highlight {
-    background: #9463FF;
+    background: $primary;
     color: black;
 }
 
 ListItem Label {
     width: 100%;
+    text-wrap: nowrap;
     text-overflow: ellipsis;
+}
+
+Input {
+    border: round $secondary;
+    background: black;
 }
 
 Input.-invalid {
