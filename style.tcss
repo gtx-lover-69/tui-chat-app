@@ -26,23 +26,48 @@ Screen {
     padding: 1 2;
 }
 
+#empty {
+    text-style: dim;
+}
+
 #login-box Input {
     margin-bottom: 1;
 }
 
 #login-box Button {
-    margin: 0 1 0 -1;
-    width: 50%;
+    width: 1fr;
 }
 
 #title {
     width: 100%;
-    text-align:
-    center; margin-bottom: 1;
+    text-align: center;
+    margin-bottom: 1;
 }
 
 #alert {
     height: 1;
+}
+
+#user {
+    text-style: bold;
+}
+
+#chat {
+    height: 1fr;
+    padding: 0 1;
+}
+
+MessageItem {
+    height: auto;
+    padding: 1 0 0 0;
+}
+
+MessageItem.cont {
+    padding: 0;
+}
+
+MessageItem:hover {
+    background: $primary 10%;
 }
 
 ListView {

@@ -1,12 +1,13 @@
 import httpx
-import os
-import subprocess
+import colorsys, hashlib
 from textual import work
 from textual.theme import Theme
 from textual.app import App
 from textual.screen import Screen
-from textual.widgets import Label, Input, ListItem, ListView, Button
-from textual.containers import Vertical, Horizontal, Center, CenterMiddle
+from textual.widgets import Label, Input, ListItem, ListView, Button, Static
+from textual.containers import Vertical, Horizontal, Center, CenterMiddle, VerticalScroll
+from datetime import datetime
+from rich.markup import escape
 
 # Themes
 default_theme = Theme(
@@ -15,12 +16,30 @@ default_theme = Theme(
     secondary="#46268a"
 )
 
+def user_color(name: str) -> str:
+    hue = hashlib.md5(name.encode()).digest()[0] / 255
+    r, g, b = colorsys.hls_to_rgb(hue, 0.65, 0.7)
+    return f"#{int(r*255):02x}{int(g*255):02x}{int(b*255):02x}"
+
 class UserItem(ListItem):
     def __init__(self, name: str):
         super().__init__(Label(name))
         self.username = name
 
-class LoginScreen(Screen[str]):
+class MessageItem(Static):
+    def __init__(self, username: str, message: str, ts: datetime, header: bool = True):
+        lines = []
+        if header:
+            lines.append(
+                f"[bold {user_color(username)}]{escape(username)}[/] "
+                f"[dim]{ts:%Y-%m-%d %H:%M}[/dim]"
+            )
+        lines.append(escape(message))
+        super().__init__("\n".join(lines), classes="" if header else "cont")
+        self.username = username
+        self.ts = ts
+
+class LoginScreen(Screen[tuple[str, str] | None]):
     mode = "login"
     
     def compose(self):
@@ -71,8 +90,10 @@ class LoginScreen(Screen[str]):
             return self.show_alert("Passwords don't match.","error")
         self.query_one("#submit", Button).disabled = True
 
+        # REMOVE!!! ↓
+
         if (user == "example") and (pw == "example"):
-            self.dismiss("fake-token")  
+            self.dismiss(("fake-token", user))
         else:
             self.show_alert("Wrong username or password.", "error")
             self.query_one("#submit", Button).disabled = False
@@ -99,25 +120,38 @@ class LoginScreen(Screen[str]):
 
 class Tuey(App):
     CSS_PATH = "style.tcss"
+    last_msg = None
+    username = None
+    recipient = None
 
     def compose(self):
         with Horizontal():
             with Vertical(id="sidebar"):
-                yield ListView(
-                    id="users"
-                )
+                yield ListView(id="users")
                 with Center():
+                    yield Label(id="user")
                     yield Label("made with <3 by matteo!")
             with Vertical(id="main"):
-                with Vertical(id="chat"):
-                    pass
+                yield VerticalScroll(id="chat")
+                with CenterMiddle(id="empty-state"):
+                    yield Label("Select a user to start messaging", id="empty")
                 yield Input(
                     placeholder="Type a message here...",
-                    max_length = 200,
-                    type = "text",
-                    restrict = r"[a-zA-Z0-9]*",
+                    max_length=200,
+                    type="text",
+                    restrict=r"[\x20-\x7E]*",
                     id="input"
                 )
+
+    def send_message(self, username, message):
+        chat = self.query_one("#chat", VerticalScroll)
+        now = datetime.now()
+        last = self.last_msg
+        grouped = (last is not None and last.username == username and (now - last.ts).total_seconds() <300)
+        item = MessageItem(username, message, now, header=not grouped)
+        self.last_msg = item
+        chat.mount(item)
+        chat.call_after_refresh(chat.scroll_end, animate=False)
 
     def on_mount(self):
         self.query_one("#sidebar").border_title = "Tuey"
@@ -125,18 +159,36 @@ class Tuey(App):
         self.register_theme(default_theme)
         self.theme = "midnight"
         self.push_screen(LoginScreen(), self.on_login)
+        self.query_one("#chat").display = False
+        self.query_one("#input", Input).disabled = True
         
-    def on_login(self, token: str | None):
+    def on_login(self, result: tuple[str, str] | None):
+        if result is None:
+            return
+        token, username = result
+        self.username = username
+        self.query_one("#user", Label).update(username)
         self.token = token
 
     def on_list_view_highlighted(self, event: ListView.Highlighted):
-        if event.item is not None:
-            self.query_one("#main").border_title = event.item.username
+        if event.list_view.id != "users" or event.item is None:
+            return
+        self.recipient = event.item.username
+        self.query_one("#main").border_title = self.recipient
+        self.last_msg = None
+        self.query_one("#empty-state").display = False
+        self.query_one("#chat").display = True
+        self.query_one("#input", Input).disabled = False
 
     def on_input_submitted(self, event: Input.Submitted):
-        message = event.value
-        self.query_one("#input").value = ""
-
+        if event.input.id != "input" or self.recipient is None:
+            return
+        message = event.value.strip()
+        if not message:
+            return
+        self.query_one("#input", Input).value = ""
+        self.send_message(self.username, message)
+        
     def update_user_list(self, name: str):
         self.query_one("#users", ListView).append(UserItem(name))
 
