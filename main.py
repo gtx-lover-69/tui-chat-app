@@ -1,9 +1,12 @@
 import httpx
 import colorsys, hashlib
+import ipaddress
+import re
+import subprocess
 from textual import work
 from textual.theme import Theme
 from textual.app import App
-from textual.screen import Screen
+from textual.screen import ModalScreen, Screen
 from textual.widgets import Label, Input, ListItem, ListView, Button, Static
 from textual.containers import Vertical, Horizontal, Center, CenterMiddle, VerticalScroll
 from datetime import datetime
@@ -16,10 +19,36 @@ default_theme = Theme(
     secondary="#46268a"
 )
 
+user_list = ["matteo", "coolboy31"]
+
 def user_color(name: str) -> str:
     hue = hashlib.md5(name.encode()).digest()[0] / 255
     r, g, b = colorsys.hls_to_rgb(hue, 0.65, 0.7)
     return f"#{int(r*255):02x}{int(g*255):02x}{int(b*255):02x}"
+
+def get_known_network_ips() -> list[str] | None:
+    try:
+        result = subprocess.run(
+            ["arp", "-a"], capture_output=True, text=True, check=False, timeout=3
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if result.returncode != 0:
+        return None
+
+    addresses: set[str] = set()
+    for candidate in re.findall(r"\(([^)]+)\)", result.stdout):
+        try:
+            addresses.add(ipaddress.ip_address(candidate).compressed)
+        except ValueError:
+            continue
+    return sorted(
+        addresses,
+        key=lambda address: (
+            ipaddress.ip_address(address).version,
+            int(ipaddress.ip_address(address)),
+        ),
+    )
 
 class UserItem(ListItem):
     def __init__(self, name: str):
@@ -38,6 +67,27 @@ class MessageItem(Static):
         super().__init__("\n".join(lines), classes="" if header else "cont")
         self.username = username
         self.ts = ts
+
+class NetworkResultsScreen(ModalScreen[None]):
+    def __init__(self, addresses: list[str] | None):
+        super().__init__()
+        self.addresses = addresses
+
+    def compose(self):
+        with CenterMiddle():
+            with Vertical(id="network-results-box"):
+                yield Label("IP addresses in the local neighbor cache", id="network-results-title")
+                if self.addresses is None:
+                    yield Label("Could not read the local address cache.", id="network-results-empty")
+                elif not self.addresses:
+                    yield Label("No matching IP addresses found.", id="network-results-empty")
+                else:
+                    yield Static("\n".join(self.addresses), id="network-results")
+                yield Button("Close", id="close-network-results", variant="primary")
+
+    def on_button_pressed(self, event: Button.Pressed):
+        if event.button.id == "close-network-results":
+            self.dismiss()
 
 class LoginScreen(Screen[tuple[str, str] | None]):
     mode = "login"
@@ -132,12 +182,21 @@ class Tuey(App):
                     yield Label(id="user")
                     yield Label("made with <3 by matteo!")
             with Vertical(id="main"):
+                with Horizontal(id='search_bar'):
+                    yield Input(
+                        placeholder="Type an IP",
+                        max_length=24,
+                        type="text",
+                        restrict=r"[\x20-\x7E]*",
+                        id="search_input"
+                    )
+                    yield Button("Search!", id="search_button")
                 yield VerticalScroll(id="chat")
                 with CenterMiddle(id="empty-state"):
                     yield Label("Select a user to start messaging", id="empty")
                 yield Input(
                     placeholder="Type a message here...",
-                    max_length=200,
+                    max_length=500,
                     type="text",
                     restrict=r"[\x20-\x7E]*",
                     id="input"
@@ -161,6 +220,19 @@ class Tuey(App):
         self.push_screen(LoginScreen(), self.on_login)
         self.query_one("#chat").display = False
         self.query_one("#input", Input).disabled = True
+        self.update_user_list()
+        self.set_interval(1, self.update_user_list)
+
+    def on_button_pressed(self, event: Button.Pressed):
+        if event.button.id == "search_button":
+            self.search_network_ips()
+
+    def search_network_ips(self):
+        query = self.query_one("#search_input", Input).value.strip()
+        addresses = get_known_network_ips()
+        if addresses is not None and query:
+            addresses = [address for address in addresses if query in address]
+        self.push_screen(NetworkResultsScreen(addresses))
         
     def on_login(self, result: tuple[str, str] | None):
         if result is None:
@@ -181,6 +253,9 @@ class Tuey(App):
         self.query_one("#input", Input).disabled = False
 
     def on_input_submitted(self, event: Input.Submitted):
+        if event.input.id == "search_input":
+            self.search_network_ips()
+            return
         if event.input.id != "input" or self.recipient is None:
             return
         message = event.value.strip()
@@ -189,8 +264,13 @@ class Tuey(App):
         self.query_one("#input", Input).value = ""
         self.send_message(self.username, message)
         
-    def update_user_list(self, name: str):
-        self.query_one("#users", ListView).append(UserItem(name))
+    def update_user_list(self):
+        users = self.query_one("#users", ListView)
+        if [item.username for item in users.children] == list(user_list):
+            return
+        users.clear()
+        for name in user_list:
+            users.append(UserItem(name))
 
 app = Tuey()
 app.run()

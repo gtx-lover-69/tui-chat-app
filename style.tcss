@@ -13,6 +13,68 @@ Screen {
     border: round $primary;
 }
 
+#search_bar {
+    height: 3;
+    padding: 0 1;
+}
+
+#search_input {
+    width: 1fr;
+}
+
+#search_button {
+    width: 7;
+    border: round $primary;
+    color: $primary;
+    background: black;
+}
+
+#search_button:hover {
+    color: black;
+    background: $primary;
+}
+
+#network-results-box {
+    width: 64;
+    max-width: 90%;
+    height: auto;
+    border: round $primary;
+    background: black;
+    padding: 1 2;
+}
+
+#network-results-title {
+    color: $primary;
+    text-style: bold;
+    margin-bottom: 1;
+}
+
+#network-results {
+    width: 1fr;
+    height: auto;
+    max-height: 12;
+    border: round $secondary;
+    background: black;
+    padding: 1 2;
+}
+
+#network-results-empty {
+    color: $text-muted;
+    height: auto;
+}
+
+#network-results-note {
+    color: $text-muted;
+    text-style: dim;
+    height: auto;
+    margin-top: 1;
+}
+
+#close-network-results {
+    width: 1fr;
+    margin-top: 1;
+}
+
 #sidebar:focus-within, #main:focus-within {
     border: round $primary;
     border-title-color: $primary;
